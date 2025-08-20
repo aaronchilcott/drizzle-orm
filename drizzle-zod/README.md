@@ -63,3 +63,44 @@ const user = insertUserSchema.parse({
 // Zod schema type is also inferred from the table schema, so you have full type safety
 const requestSchema = insertUserSchema.pick({ name: true, email: true });
 ```
+
+## Schema factory
+
+You can use `createSchemaFactory` to create a factory function that will generate schemas with custom configuration:
+
+```ts
+import { createSchemaFactory } from 'drizzle-zod';
+
+const { createSelectSchema, createInsertSchema } = createSchemaFactory({
+  // Override default field types
+  coerce: true, // Use coercion on all fields
+  
+  // Customize date field handling (default: 'date')
+  dateMode: 'iso-string', // Use z.string().datetime() instead of z.date() for timestamp fields
+});
+
+const selectUserSchema = createSelectSchema(users);
+// createdAt field will now be z.string().datetime() instead of z.date()
+```
+
+### Date mode configuration
+
+By default, timestamp columns generate `z.date()` schemas. You can change this behavior using the `dateMode` option:
+
+- `'date'` (default): Generate `z.date()` schemas for timestamp fields
+- `'iso-string'`: Generate `z.string().datetime()` schemas for timestamp fields
+
+```ts
+// Default behavior - timestamp fields become z.date()
+const defaultSchema = createSelectSchema(users);
+// createdAt: z.date()
+
+// ISO string mode - timestamp fields become z.string().datetime()
+const { createSelectSchema } = createSchemaFactory({
+  dateMode: 'iso-string'
+});
+const isoSchema = createSelectSchema(users);
+// createdAt: z.string().datetime()
+```
+
+The `iso-string` mode is particularly useful when working with JSON schema generation tools like `zod-to-json-schema`, which have better support for `z.string().datetime()` than `z.date()`.
