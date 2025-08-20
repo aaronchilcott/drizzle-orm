@@ -77,6 +77,7 @@ export function columnToSchema(
 ): zod.ZodType {
 	const z: typeof zod = factory?.zodInstance ?? zod;
 	const coerce = factory?.coerce ?? {};
+	const dateMode = factory?.dateMode ?? 'date';
 	let schema!: zod.ZodType;
 
 	if (isWithEnum(column)) {
@@ -115,9 +116,15 @@ export function columnToSchema(
 		} else if (column.dataType === 'boolean') {
 			schema = coerce === true || coerce.boolean ? z.coerce.boolean() : z.boolean();
 		} else if (column.dataType === 'date') {
-			schema = coerce === true || coerce.date ? z.coerce.date() : z.date();
+			if (dateMode === 'iso-string') {
+				schema = coerce === true || coerce.string
+					? z.coerce.string().datetime()
+					: z.string().datetime();
+			} else {
+				schema = coerce === true || coerce.date ? z.coerce.date() : z.date();
+			}
 		} else if (column.dataType === 'string') {
-			schema = stringColumnToSchema(column, z, coerce);
+			schema = stringColumnToSchema(column, z, coerce, dateMode);
 		} else if (column.dataType === 'json') {
 			schema = jsonSchema;
 		} else if (column.dataType === 'custom') {
@@ -270,9 +277,17 @@ function stringColumnToSchema(
 	coerce: CreateSchemaFactoryOptions<
 		Partial<Record<'bigint' | 'boolean' | 'date' | 'number' | 'string', true>> | true | undefined
 	>['coerce'],
+	dateMode?: 'date' | 'iso-string',
 ): zod.ZodType {
 	if (isColumnType<PgUUID<ColumnBaseConfig<'string', 'PgUUID'>>>(column, ['PgUUID'])) {
 		return z.uuid();
+	}
+
+	// Handle timestamp columns in string mode when dateMode is 'iso-string'
+	if (isColumnType(column, ['PgTimestampString']) && dateMode === 'iso-string') {
+		return coerce === true || coerce?.string
+			? z.coerce.string().datetime()
+			: z.string().datetime();
 	}
 
 	let max: number | undefined;

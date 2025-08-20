@@ -58,4 +58,5 @@ export interface CreateSchemaFactoryOptions<
 > {
 	zodInstance?: any;
 	coerce?: TCoerce;
+	dateMode?: 'date' | 'iso-string';
 }

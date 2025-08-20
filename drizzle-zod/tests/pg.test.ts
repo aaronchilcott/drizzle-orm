@@ -557,6 +557,69 @@ test('type coercion - mixed', (t) => {
 	Expect<Equal<typeof result, typeof expected>>();
 });
 
+test('dateMode - iso-string', (t) => {
+	const table = pgTable('test', ({ timestamp }) => ({
+		created: timestamp({ mode: 'date' }).notNull(),
+		updated: timestamp({ mode: 'date' }),
+		stringMode: timestamp({ mode: 'string' }).notNull(),
+	}));
+
+	const { createSelectSchema } = createSchemaFactory({
+		dateMode: 'iso-string',
+	});
+
+	const result = createSelectSchema(table);
+	const expected = z.object({
+		created: z.string().datetime(),
+		updated: z.string().datetime().nullable(),
+		stringMode: z.string().datetime(),
+	});
+
+	expectSchemaShape(t, expected).from(result);
+	Expect<Equal<typeof result, typeof expected>>();
+});
+
+test('dateMode - iso-string with coercion', (t) => {
+	const table = pgTable('test', ({ timestamp }) => ({
+		created: timestamp({ mode: 'date' }).notNull(),
+		updated: timestamp({ mode: 'date' }),
+	}));
+
+	const { createSelectSchema } = createSchemaFactory({
+		dateMode: 'iso-string',
+		coerce: { string: true },
+	});
+
+	const result = createSelectSchema(table);
+	const expected = z.object({
+		created: z.coerce.string().datetime(),
+		updated: z.coerce.string().datetime().nullable(),
+	});
+
+	expectSchemaShape(t, expected).from(result);
+	Expect<Equal<typeof result, typeof expected>>();
+});
+
+test('dateMode - default (date)', (t) => {
+	const table = pgTable('test', ({ timestamp }) => ({
+		created: timestamp({ mode: 'date' }).notNull(),
+		updated: timestamp({ mode: 'date' }),
+	}));
+
+	const { createSelectSchema } = createSchemaFactory({
+		dateMode: 'date',
+	});
+
+	const result = createSelectSchema(table);
+	const expected = z.object({
+		created: z.date(),
+		updated: z.date().nullable(),
+	});
+
+	expectSchemaShape(t, expected).from(result);
+	Expect<Equal<typeof result, typeof expected>>();
+});
+
 /* Infinitely recursive type */ {
 	const TopLevelCondition: z.ZodType<TopLevelCondition> = z.custom<TopLevelCondition>().superRefine(() => {});
 	const table = pgTable('test', {
