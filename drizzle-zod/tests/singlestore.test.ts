@@ -542,3 +542,48 @@ test('type coercion - mixed', (t) => {
 // 	// @ts-expect-error
 // 	createSelectSchema(view, { unknown: z.string() });
 // }
+
+test('ISO date mode - select', (t) => {
+	const factory = createSchemaFactory({ dateMode: 'iso' });
+	const table = singlestoreTable('test', ({ date, datetime, timestamp, time }) => ({
+		date1: date({ mode: 'date' }).notNull(),
+		date2: date({ mode: 'string' }).notNull(),
+		datetime1: datetime({ mode: 'date' }).notNull(),
+		datetime2: datetime({ mode: 'string' }).notNull(),
+		timestamp1: timestamp({ mode: 'date' }).notNull(),
+		timestamp2: timestamp({ mode: 'string' }).notNull(),
+		time: time().notNull(),
+	}));
+
+	const result = factory.createSelectSchema(table);
+	const expected = z.object({
+		date1: z.date(),
+		date2: z.iso.date(),
+		datetime1: z.date(),
+		datetime2: z.iso.datetime(),
+		timestamp1: z.date(),
+		timestamp2: z.iso.datetime(),
+		time: z.iso.time(),
+	});
+	expectSchemaShape(t, expected).from(result);
+	Expect<Equal<typeof result, typeof expected>>();
+});
+
+test('ISO date mode - default behavior unchanged', (t) => {
+	const table = singlestoreTable('test', ({ date, datetime, timestamp, time }) => ({
+		date: date({ mode: 'string' }).notNull(),
+		datetime: datetime({ mode: 'string' }).notNull(),
+		timestamp: timestamp({ mode: 'string' }).notNull(),
+		time: time().notNull(),
+	}));
+
+	const result = createSelectSchema(table);
+	const expected = z.object({
+		date: z.string(),
+		datetime: z.string(),
+		timestamp: z.string(),
+		time: z.iso.time(),
+	});
+	expectSchemaShape(t, expected).from(result);
+	Expect<Equal<typeof result, typeof expected>>();
+});

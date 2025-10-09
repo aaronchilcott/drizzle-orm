@@ -67,6 +67,7 @@ export const bufferSchema: z.ZodType<Buffer> = z.custom<Buffer>((v) => v instanc
 export function columnToSchema(column: Column, factory: CreateSchemaFactoryOptions | undefined): z.ZodTypeAny {
 	const z = factory?.zodInstance ?? zod;
 	const coerce = factory?.coerce ?? {};
+	const dateMode = factory?.dateMode;
 	let schema!: z.ZodTypeAny;
 
 	if (isWithEnum(column)) {
@@ -107,7 +108,7 @@ export function columnToSchema(column: Column, factory: CreateSchemaFactoryOptio
 		} else if (column.dataType === 'date') {
 			schema = coerce === true || coerce.date ? z.coerce.date() : z.date();
 		} else if (column.dataType === 'string') {
-			schema = stringColumnToSchema(column, z, coerce);
+			schema = stringColumnToSchema(column, z, coerce, dateMode);
 		} else if (column.dataType === 'json') {
 			schema = jsonSchema;
 		} else if (column.dataType === 'custom') {
@@ -250,7 +251,46 @@ function stringColumnToSchema(
 	column: Column,
 	z: typeof zod,
 	coerce: CreateSchemaFactoryOptions['coerce'],
+	dateMode?: CreateSchemaFactoryOptions['dateMode'],
 ): z.ZodTypeAny {
+	// Handle ISO date validation if dateMode is 'iso'
+	if (dateMode === 'iso') {
+		// PostgreSQL date string columns
+		if (isColumnType(column, ['PgDateString'])) {
+			return z.iso.date();
+		}
+		// PostgreSQL timestamp string columns
+		if (isColumnType(column, ['PgTimestampString'])) {
+			return z.iso.datetime();
+		}
+		// PostgreSQL time columns (already string by default)
+		if (isColumnType(column, ['PgTime'])) {
+			return z.iso.time();
+		}
+
+		// MySQL date/datetime/timestamp string columns
+		if (isColumnType(column, ['MySqlDateString'])) {
+			return z.iso.date();
+		}
+		if (isColumnType(column, ['MySqlDatetimeString', 'MySqlTimestampString'])) {
+			return z.iso.datetime();
+		}
+		if (isColumnType(column, ['MySqlTimeString'])) {
+			return z.iso.time();
+		}
+
+		// SingleStore date/datetime/timestamp string columns
+		if (isColumnType(column, ['SingleStoreDateString'])) {
+			return z.iso.date();
+		}
+		if (isColumnType(column, ['SingleStoreDatetimeString', 'SingleStoreTimestampString'])) {
+			return z.iso.datetime();
+		}
+		if (isColumnType(column, ['SingleStoreTimeString'])) {
+			return z.iso.time();
+		}
+	}
+
 	if (isColumnType<PgUUID<ColumnBaseConfig<'string', 'PgUUID'>>>(column, ['PgUUID'])) {
 		return z.uuid();
 	}

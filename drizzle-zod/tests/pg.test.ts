@@ -592,3 +592,82 @@ test('type coercion - mixed', (t) => {
 	// @ts-expect-error
 	createSelectSchema(mView, { unknown: z.string() });
 }
+
+test('ISO date mode - select', (t) => {
+	const factory = createSchemaFactory({ dateMode: 'iso' });
+	const table = pgTable('test', ({ date, timestamp, time }) => ({
+		date1: date({ mode: 'date' }).notNull(),
+		date2: date({ mode: 'string' }).notNull(),
+		timestamp1: timestamp({ mode: 'date' }).notNull(),
+		timestamp2: timestamp({ mode: 'string' }).notNull(),
+		time: time().notNull(),
+	}));
+
+	const result = factory.createSelectSchema(table);
+	const expected = z.object({
+		date1: z.date(),
+		date2: z.iso.date(),
+		timestamp1: z.date(),
+		timestamp2: z.iso.datetime(),
+		time: z.iso.time(),
+	});
+	expectSchemaShape(t, expected).from(result);
+	Expect<Equal<typeof result, typeof expected>>();
+});
+
+test('ISO date mode - default behavior unchanged', (t) => {
+	const table = pgTable('test', ({ date, timestamp, time }) => ({
+		date: date({ mode: 'string' }).notNull(),
+		timestamp: timestamp({ mode: 'string' }).notNull(),
+		time: time().notNull(),
+	}));
+
+	const result = createSelectSchema(table);
+	const expected = z.object({
+		date: z.string(),
+		timestamp: z.string(),
+		time: z.string(),
+	});
+	expectSchemaShape(t, expected).from(result);
+	Expect<Equal<typeof result, typeof expected>>();
+});
+
+test('ISO date mode - insert', (t) => {
+	const factory = createSchemaFactory({ dateMode: 'iso' });
+	const table = pgTable('test', ({ date, timestamp, time, serial }) => ({
+		id: serial().primaryKey(),
+		date: date({ mode: 'string' }).notNull(),
+		timestamp: timestamp({ mode: 'string' }),
+		time: time(),
+	}));
+
+	const result = factory.createInsertSchema(table);
+	const expected = z.object({
+		id: integerSchema.optional(),
+		date: z.iso.date(),
+		timestamp: z.iso.datetime().nullable().optional(),
+		time: z.iso.time().nullable().optional(),
+	});
+	expectSchemaShape(t, expected).from(result);
+	Expect<Equal<typeof result, typeof expected>>();
+});
+
+test('ISO date mode - update', (t) => {
+	const factory = createSchemaFactory({ dateMode: 'iso' });
+	const table = pgTable('test', ({ date, timestamp, time, serial }) => ({
+		id: serial().primaryKey(),
+		date: date({ mode: 'string' }).notNull(),
+		timestamp: timestamp({ mode: 'string' }),
+		time: time(),
+	}));
+
+	const result = factory.createUpdateSchema(table);
+	const expected = z.object({
+		id: integerSchema.optional(),
+		date: z.iso.date().optional(),
+		timestamp: z.iso.datetime().nullable().optional(),
+		time: z.iso.time().nullable().optional(),
+	});
+	expectSchemaShape(t, expected).from(result);
+	Expect<Equal<typeof result, typeof expected>>();
+});
